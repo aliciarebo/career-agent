@@ -83,6 +83,13 @@ Read `package.json` and `tsconfig.json` before selecting checks.
 - `npm run dev` and `npm start` run the demo and invoke Ollama. They are live
   inference, never routine validation.
 
+The GitHub Actions `CI` workflow runs the `Validate` job on pull requests
+targeting `main`, pushes to `main`, and manual dispatch. The job uses Ubuntu and
+Node.js 24, installs locked dependencies with `npm ci`, then checks formatting,
+checks types, and compiles the project. CI uses network access for checkout,
+Node.js setup, and dependency installation. The validation scripts require no
+external services. The job does not run the demo or start Ollama.
+
 Use deterministic tests with synthetic fixtures, fake `ModelProvider`
 implementations for application behavior, and mocked transport for adapter
 behavior. Test observable behavior and errors. Add regression coverage when
@@ -92,8 +99,11 @@ make tests pass. Tests must make no live requests, including to local Ollama.
 Record exact commands and observed results, or why a check was skipped or
 unavailable. Reuse evidence only when the code state, command, scope,
 configuration, and relevant environment match. Invalidate affected evidence
-after changes. Successful local inference establishes neither deterministic test
-coverage nor runtime response validation.
+after changes. Keep local validation, remote CI validation, and deployment
+evidence distinct. For remote CI evidence, record the validated revision and
+the GitHub Actions run URL. Deployment is a future capability.
+Successful local inference establishes neither deterministic test coverage nor
+runtime response validation.
 
 ## Planned safeguards and tooling
 
@@ -106,10 +116,9 @@ implemented in approved changes. Before enabling real CV processing, implement
 data minimization, redaction, access, retention, deletion, and external transfer
 controls. Before enabling a paid provider, enforce request and spending limits.
 
-No test runner, lint script, CI/CD workflow, schema library, or hosted-provider
-SDK is configured. Select and add tooling only in approved changes. Report
-missing checks explicitly and keep local validation, remote CI, and deployment
-evidence distinct.
+No automated test runner, lint script, deployment workflow, schema library, or
+hosted-provider SDK is configured. Select and add tooling only in approved
+changes. Report missing checks explicitly.
 
 ## Communication
 
