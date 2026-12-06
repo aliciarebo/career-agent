@@ -9,3 +9,16 @@ coverage/
 *.log
 
 data/
+
+# Credentials and private keys
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Private local files
+private/
+secrets/
