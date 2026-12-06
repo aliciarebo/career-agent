@@ -1,0 +1,7 @@
+export type ModelErrorCode =
+  | 'HTTP_ERROR'
+  | 'CONNECTION_ERROR'
+  | 'TIMEOUT'
+  | 'INVALID_RESPONSE'
+  | 'INCOMPLETE_GENERATION'
+  | 'OUTPUT_TRUNCATED';
