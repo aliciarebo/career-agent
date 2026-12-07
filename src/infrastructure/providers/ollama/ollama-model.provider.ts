@@ -120,7 +120,7 @@ export class OllamaModelProvider implements ModelProvider {
     const signal = AbortSignal.timeout(this.config.timeoutMs);
 
     try {
-      const response = await fetch(`${this.config.baseUrl}/api/chat`, {
+      const response = await fetch(this.buildEndpoint(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -195,5 +195,9 @@ export class OllamaModelProvider implements ModelProvider {
     }
 
     return result.data;
+  }
+
+  private buildEndpoint(): URL {
+    return new URL('/api/chat', this.config.baseUrl);
   }
 }

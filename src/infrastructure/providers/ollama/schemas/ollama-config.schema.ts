@@ -21,6 +21,18 @@ export const OllamaConfigSchema = z.object({
       {
         message: 'Base URL must not contain credentials.',
       },
+    )
+    .refine(
+      (value) => {
+        if (!URL.canParse(value)) {
+          return false;
+        }
+
+        return new URL(value).pathname === '/';
+      },
+      {
+        message: 'Base URL must not contain a path.',
+      },
     ),
   model: z.string().trim().min(1),
   timeoutMs: z.number().int().positive().max(2_147_483_647),
