@@ -14,6 +14,12 @@ import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
 import { ModelRequestSchema } from '../../../core/schemas/model-request.schema.js';
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+class ResponseSizeLimitError extends Error {
+  constructor() {
+    super('Response size limit exceeded.');
+    this.name = 'ResponseSizeLimitError';
+  }
+}
 export class OllamaModelProvider implements ModelProvider {
   private readonly config: OllamaConfig;
 
@@ -189,7 +195,6 @@ export class OllamaModelProvider implements ModelProvider {
         throw new ModelProviderError(
           'TIMEOUT',
           `Ollama request exceeded ${this.config.timeoutMs} ms.`,
-          { cause: error },
         );
       }
 
@@ -197,11 +202,13 @@ export class OllamaModelProvider implements ModelProvider {
         throw new ModelProviderError(
           'CONNECTION_ERROR',
           'Could not communicate with Ollama.',
-          { cause: error },
         );
       }
 
-      throw error;
+      throw new ModelProviderError(
+        'UNEXPECTED_PROVIDER_ERROR',
+        'An unexpected provider error occurred.',
+      );
     }
   }
 
@@ -215,15 +222,17 @@ export class OllamaModelProvider implements ModelProvider {
 
       return data;
     } catch (error: unknown) {
-      if (error instanceof ModelProviderError) {
-        throw error;
+      if (error instanceof ResponseSizeLimitError) {
+        throw new ModelProviderError(
+          'RESPONSE_TOO_LARGE',
+          'Ollama response exceeded the allowed size.',
+        );
       }
 
       if (this.isTimeoutError(error, signal)) {
         throw new ModelProviderError(
           'TIMEOUT',
           `Ollama request exceeded ${this.config.timeoutMs} ms.`,
-          { cause: error },
         );
       }
 
@@ -238,11 +247,13 @@ export class OllamaModelProvider implements ModelProvider {
         throw new ModelProviderError(
           'CONNECTION_ERROR',
           'Could not read the Ollama response body.',
-          { cause: error },
         );
       }
 
-      throw error;
+      throw new ModelProviderError(
+        'UNEXPECTED_PROVIDER_ERROR',
+        'An unexpected provider error occurred.',
+      );
     }
   }
   private isTimeoutError(error: unknown, signal: AbortSignal): boolean {
@@ -289,10 +300,7 @@ export class OllamaModelProvider implements ModelProvider {
         totalBytes += value.byteLength;
 
         if (totalBytes > MAX_RESPONSE_BYTES) {
-          throw new ModelProviderError(
-            'RESPONSE_TOO_LARGE',
-            'Ollama response exceeded the allowed size.',
-          );
+          throw new ResponseSizeLimitError();
         }
 
         content += decoder.decode(value, { stream: true });
