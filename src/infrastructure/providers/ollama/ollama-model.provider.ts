@@ -12,6 +12,8 @@ import type { OllamaResponse } from './ollama-response.model.js';
 import { ModelProviderError } from '../../../core/errors/model-provider.error.js';
 import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
 import { ModelRequestSchema } from '../../../core/schemas/model-request.schema.js';
+
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 export class OllamaModelProvider implements ModelProvider {
   private readonly config: OllamaConfig;
 
@@ -124,6 +126,8 @@ export class OllamaModelProvider implements ModelProvider {
     const response = await this.sendRequest(endpoint, serializedBody, signal);
 
     if (!response.ok) {
+      this.discardResponseBody(response);
+
       throw new ModelProviderError(
         'HTTP_ERROR',
         `Ollama request failed: HTTP ${response.status}`,
@@ -206,10 +210,15 @@ export class OllamaModelProvider implements ModelProvider {
     signal: AbortSignal,
   ): Promise<unknown> {
     try {
-      const data: unknown = await response.json();
+      const content = await this.readResponseBody(response);
+      const data: unknown = JSON.parse(content);
 
       return data;
     } catch (error: unknown) {
+      if (error instanceof ModelProviderError) {
+        throw error;
+      }
+
       if (this.isTimeoutError(error, signal)) {
         throw new ModelProviderError(
           'TIMEOUT',
@@ -252,5 +261,50 @@ export class OllamaModelProvider implements ModelProvider {
       (error instanceof DOMException &&
         (error.name === 'TimeoutError' || error.name === 'AbortError'))
     );
+  }
+
+  private discardResponseBody(response: Response): void {
+    void response.body?.cancel().catch(() => {});
+  }
+
+  private async readResponseBody(response: Response): Promise<string> {
+    if (!response.body) {
+      return '';
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let totalBytes = 0;
+    let content = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        totalBytes += value.byteLength;
+
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          throw new ModelProviderError(
+            'RESPONSE_TOO_LARGE',
+            'Ollama response exceeded the allowed size.',
+          );
+        }
+
+        content += decoder.decode(value, { stream: true });
+      }
+
+      return content + decoder.decode();
+    } catch (error: unknown) {
+      void reader.cancel().catch(() => {});
+
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
   }
 }

@@ -2,6 +2,7 @@ export type ModelErrorCode =
   | 'INVALID_CONFIG'
   | 'INVALID_REQUEST'
   | 'DESTINATION_NOT_ALLOWED'
+  | 'RESPONSE_TOO_LARGE'
   | 'HTTP_ERROR'
   | 'CONNECTION_ERROR'
   | 'TIMEOUT'
