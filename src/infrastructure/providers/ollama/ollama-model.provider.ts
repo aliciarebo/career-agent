@@ -127,6 +127,7 @@ export class OllamaModelProvider implements ModelProvider {
         },
         body: JSON.stringify(body),
         signal,
+        redirect: 'error',
       });
 
       if (!response.ok) {
