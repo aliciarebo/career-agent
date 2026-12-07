@@ -107,18 +107,20 @@ runtime response validation.
 
 ## Planned safeguards and tooling
 
-The rules above govern work now. The prototype currently checks JSON parsing
-and generation completion, but its Ollama response type assertion does not
-validate the response shape. A loopback URL in the demo is configuration, not an
-enforced network boundary. Automated response shape validation, transport-level
-destination and redirect enforcement, and privacy protections must be
-implemented in approved changes. Before enabling real CV processing, implement
-data minimization, redaction, access, retention, deletion, and external transfer
-controls. Before enabling a paid provider, enforce request and spending limits.
+The rules above govern work now. The prototype uses Zod to validate Ollama
+configuration, generation requests, and the shape of untrusted Ollama
+responses before checking generation completion and mapping the result.
+Use-case-specific validation of structured model content is pending.
+A loopback URL in the demo is configuration, not an enforced network boundary.
+Transport-level destination and redirect enforcement and privacy protections
+must be implemented in approved changes. Before enabling real CV processing,
+implement data minimization, redaction, access, retention, deletion, and external
+transfer controls. Before enabling a paid provider, enforce request and spending
+limits.
 
-No automated test runner, lint script, deployment workflow, schema library, or
-hosted-provider SDK is configured. Select and add tooling only in approved
-changes. Report missing checks explicitly.
+No automated test runner, lint script, deployment workflow, or hosted-provider
+SDK is configured. Select and add tooling only in approved changes. Report
+missing checks explicitly.
 
 ## Communication
 
