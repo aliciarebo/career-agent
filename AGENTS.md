@@ -111,12 +111,14 @@ The rules above govern work now. The prototype uses Zod to validate Ollama
 configuration, generation requests, and the shape of untrusted Ollama
 responses before checking generation completion and mapping the result.
 Use-case-specific validation of structured model content is pending.
-A loopback URL in the demo is configuration, not an enforced network boundary.
-Transport-level destination and redirect enforcement and privacy protections
-must be implemented in approved changes. Before enabling real CV processing,
-implement data minimization, redaction, access, retention, deletion, and external
-transfer controls. Before enabling a paid provider, enforce request and spending
-limits.
+The Ollama adapter limits normalized destination origins to
+`http://127.0.0.1:11434` and `http://[::1]:11434`. It sends requests to
+`/api/chat` and configures fetch to reject redirects. These URL-level controls
+do not guarantee network isolation or service authentication.
+Privacy protections must be implemented in approved changes.
+Before enabling real CV processing, implement data minimization, redaction,
+access, retention, deletion, and external transfer controls. Before enabling a
+paid provider, enforce request and spending limits.
 
 No automated test runner, lint script, deployment workflow, or hosted-provider
 SDK is configured. Select and add tooling only in approved changes. Report
