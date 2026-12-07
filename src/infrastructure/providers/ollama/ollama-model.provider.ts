@@ -5,7 +5,7 @@ import type { ModelRequest } from '../../../core/models/model-request.model.js';
 import type { ModelResponse } from '../../../core/models/model-response.model.js';
 
 import type { ModelUsage } from '../../../core/models/model-usage.model.js';
-
+import { OllamaResponseSchema } from './schemas/ollama-response.schema.js';
 import type { OllamaConfig } from './ollama-config.model.js';
 import type { OllamaRequest } from './ollama-request.model.js';
 import type { OllamaResponse } from './ollama-response.model.js';
@@ -90,14 +90,21 @@ export class OllamaModelProvider implements ModelProvider {
     if (!response.done) {
       throw new ModelProviderError(
         'INCOMPLETE_GENERATION',
-        'Ollama did not complete the generation.',
+        'Ollama generation did not complete.',
       );
     }
 
     if (response.done_reason === 'length') {
       throw new ModelProviderError(
         'OUTPUT_TRUNCATED',
-        'The model reached its output token limit.',
+        'Ollama generation exceeded the output token limit.',
+      );
+    }
+
+    if (response.message.content.trim().length === 0) {
+      throw new ModelProviderError(
+        'INVALID_RESPONSE',
+        'Ollama returned empty response content.',
       );
     }
   }
@@ -122,7 +129,9 @@ export class OllamaModelProvider implements ModelProvider {
         );
       }
 
-      return (await response.json()) as OllamaResponse;
+      const data: unknown = await response.json();
+
+      return this.validateResponse(data);
     } catch (error: unknown) {
       if (error instanceof ModelProviderError) {
         throw error;
@@ -139,8 +148,7 @@ export class OllamaModelProvider implements ModelProvider {
       if (error instanceof SyntaxError) {
         throw new ModelProviderError(
           'INVALID_RESPONSE',
-          'Ollama returned invalid JSON.',
-          { cause: error },
+          'Invalid JSON response from Ollama.',
         );
       }
 
@@ -163,6 +171,19 @@ export class OllamaModelProvider implements ModelProvider {
       throw new ModelProviderError(
         'INVALID_REQUEST',
         'Invalid model generation request.',
+      );
+    }
+
+    return result.data;
+  }
+
+  private validateResponse(data: unknown): OllamaResponse {
+    const result = OllamaResponseSchema.safeParse(data);
+
+    if (!result.success) {
+      throw new ModelProviderError(
+        'INVALID_RESPONSE',
+        'Invalid Ollama response structure.',
       );
     }
 
