@@ -3,7 +3,7 @@ import type { ModelProvider } from '../../../core/contracts/model-provider.inter
 import type { ModelRequest } from '../../../core/models/model-request.model.js';
 
 import type { ModelResponse } from '../../../core/models/model-response.model.js';
-
+import { isAllowedOllamaDestination } from './security/ollama-destination.policy.js';
 import type { ModelUsage } from '../../../core/models/model-usage.model.js';
 import { OllamaResponseSchema } from './schemas/ollama-response.schema.js';
 import type { OllamaConfig } from './ollama-config.model.js';
@@ -22,6 +22,13 @@ export class OllamaModelProvider implements ModelProvider {
       throw new ModelProviderError(
         'INVALID_CONFIG',
         'Invalid Ollama provider configuration.',
+      );
+    }
+
+    if (!isAllowedOllamaDestination(result.data.baseUrl)) {
+      throw new ModelProviderError(
+        'DESTINATION_NOT_ALLOWED',
+        'Ollama provider destination is not allowed.',
       );
     }
 
