@@ -117,59 +117,22 @@ export class OllamaModelProvider implements ModelProvider {
   }
 
   private async executeRequest(body: OllamaRequest): Promise<OllamaResponse> {
+    const endpoint = this.buildEndpoint();
+    const serializedBody = JSON.stringify(body);
     const signal = AbortSignal.timeout(this.config.timeoutMs);
 
-    try {
-      const response = await fetch(this.buildEndpoint(), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal,
-        redirect: 'error',
-      });
+    const response = await this.sendRequest(endpoint, serializedBody, signal);
 
-      if (!response.ok) {
-        throw new ModelProviderError(
-          'HTTP_ERROR',
-          `Ollama request failed: HTTP ${response.status}`,
-        );
-      }
-
-      const data: unknown = await response.json();
-
-      return this.validateResponse(data);
-    } catch (error: unknown) {
-      if (error instanceof ModelProviderError) {
-        throw error;
-      }
-
-      if (signal.aborted) {
-        throw new ModelProviderError(
-          'TIMEOUT',
-          `Ollama request exceeded ${this.config.timeoutMs} ms.`,
-          { cause: error },
-        );
-      }
-
-      if (error instanceof SyntaxError) {
-        throw new ModelProviderError(
-          'INVALID_RESPONSE',
-          'Invalid JSON response from Ollama.',
-        );
-      }
-
-      if (error instanceof TypeError) {
-        throw new ModelProviderError(
-          'CONNECTION_ERROR',
-          'Could not communicate with Ollama.',
-          { cause: error },
-        );
-      }
-
-      throw error;
+    if (!response.ok) {
+      throw new ModelProviderError(
+        'HTTP_ERROR',
+        `Ollama request failed: HTTP ${response.status}`,
+      );
     }
+
+    const data = await this.parseResponse(response, signal);
+
+    return this.validateResponse(data);
   }
 
   private validateRequest(request: ModelRequest): ModelRequest {
@@ -200,5 +163,94 @@ export class OllamaModelProvider implements ModelProvider {
 
   private buildEndpoint(): URL {
     return new URL('/api/chat', this.config.baseUrl);
+  }
+
+  private async sendRequest(
+    endpoint: URL,
+    body: string,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    try {
+      return await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body,
+        signal,
+        redirect: 'error',
+      });
+    } catch (error: unknown) {
+      if (this.isTimeoutError(error, signal)) {
+        throw new ModelProviderError(
+          'TIMEOUT',
+          `Ollama request exceeded ${this.config.timeoutMs} ms.`,
+          { cause: error },
+        );
+      }
+
+      if (error instanceof TypeError) {
+        throw new ModelProviderError(
+          'CONNECTION_ERROR',
+          'Could not communicate with Ollama.',
+          { cause: error },
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  private async parseResponse(
+    response: Response,
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    try {
+      const data: unknown = await response.json();
+
+      return data;
+    } catch (error: unknown) {
+      if (this.isTimeoutError(error, signal)) {
+        throw new ModelProviderError(
+          'TIMEOUT',
+          `Ollama request exceeded ${this.config.timeoutMs} ms.`,
+          { cause: error },
+        );
+      }
+
+      if (error instanceof SyntaxError) {
+        throw new ModelProviderError(
+          'INVALID_RESPONSE',
+          'Invalid JSON response from Ollama.',
+        );
+      }
+
+      if (error instanceof TypeError) {
+        throw new ModelProviderError(
+          'CONNECTION_ERROR',
+          'Could not read the Ollama response body.',
+          { cause: error },
+        );
+      }
+
+      throw error;
+    }
+  }
+  private isTimeoutError(error: unknown, signal: AbortSignal): boolean {
+    if (!signal.aborted) {
+      return false;
+    }
+
+    const reason: unknown = signal.reason;
+
+    if (!(reason instanceof DOMException) || reason.name !== 'TimeoutError') {
+      return false;
+    }
+
+    return (
+      error === reason ||
+      (error instanceof DOMException &&
+        (error.name === 'TimeoutError' || error.name === 'AbortError'))
+    );
   }
 }
