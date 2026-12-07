@@ -10,8 +10,12 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "validate": "npm run format:check && npm run typecheck && npm run build",
-    "validate:fix": "npm run format && npm run validate"
+    "validate": "npm run format:check && npm run typecheck && npm run typecheck:test && npm run build",
+    "validate:fix": "npm run format && npm run validate",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "typecheck:test": "tsc --project tsconfig.spec.json"
   },
   "keywords": [],
   "author": "Alicia Rebollo",
@@ -22,9 +26,11 @@
   },
   "devDependencies": {
     "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
     "prettier": "3.10.2",
     "tsx": "4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   },
   "private": true,
   "dependencies": {
