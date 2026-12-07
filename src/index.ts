@@ -4,7 +4,7 @@ import { ModelProviderError } from './core/errors/model-provider.error.js';
 
 try {
   const provider = new OllamaModelProvider({
-    baseUrl: 'http://localhost:11434',
+    baseUrl: 'http://127.0.0.1:11434',
     model: 'qwen3:4b-instruct',
     timeoutMs: 120_000,
   });
@@ -29,11 +29,14 @@ try {
   console.log('Duration (ms):', response.durationMs);
   console.log('Token usage:', response.usage);
 } catch (error: unknown) {
-  if (error instanceof ModelProviderError) {
+  if (
+    error instanceof ModelProviderError &&
+    error.code !== 'UNEXPECTED_PROVIDER_ERROR'
+  ) {
     console.error('Model error code:', error.code);
     console.error('Message:', error.message);
   } else {
-    console.error('Unexpected error:', error);
+    console.error('An unexpected error occurred.');
   }
 
   process.exitCode = 1;

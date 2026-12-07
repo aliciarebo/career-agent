@@ -45,7 +45,7 @@ separate operations that require approval before making external requests.
 You need Node.js 24.x with npm, Ollama, and enough local disk space and memory to run the model.
 
 1. Download and install Ollama for your operating system from the [official Ollama download page](https://ollama.com/download).
-2. Start the Ollama desktop app or run `ollama serve` in a separate terminal if the server is not already running. The demonstration expects Ollama at `http://localhost:11434`.
+2. Start the Ollama desktop app or run `ollama serve` in a separate terminal if the server is not already running. The demonstration expects Ollama at `http://127.0.0.1:11434`.
 3. Pull the model used by the demonstration.
 
    ```sh
@@ -70,7 +70,9 @@ response schemas belong to the Ollama adapter.
 
 1. **Configuration.** The adapter validates configuration on construction.
    `baseUrl` must be a parseable HTTP or HTTPS URL without embedded credentials,
-   a query, or a fragment. `model` is trimmed and must be nonempty.
+   a query, or a fragment. Its normalized pathname must be `/`. The normalized
+   origin must be `http://127.0.0.1:11434` or `http://[::1]:11434`.
+   The hostname `localhost` is rejected. `model` is trimmed and must be nonempty.
    `timeoutMs` must be an integer from 1 to 2,147,483,647.
 2. **Request.** Before sending it, the adapter requires at least one message
    with a `system`, `user`, or `assistant` role and a string containing
@@ -90,12 +92,47 @@ configuration and requests use `INVALID_CONFIG` and `INVALID_REQUEST`.
 Invalid JSON or response shape uses `INVALID_RESPONSE`. After shape
 validation, `done: false` yields `INCOMPLETE_GENERATION`, then
 `done_reason: 'length'` yields `OUTPUT_TRUNCATED`. Otherwise, empty or
-whitespace-only content yields `INVALID_RESPONSE`. The transport codes are
-`HTTP_ERROR`, `CONNECTION_ERROR`, and `TIMEOUT`.
+whitespace-only content yields `INVALID_RESPONSE`.
 
 Validation errors use fixed messages that omit configuration values, prompt
 text, response bodies, and Zod diagnostics. The invalid JSON error also omits
 the original parser error, which may contain response text.
+
+## HTTP safeguards
+
+- The adapter always sends a POST to `/api/chat` on the allowed origin.
+  Fetch uses `redirect: 'error'`, so it rejects redirects automatically
+  before contacting the redirect target.
+- One timeout signal covers the HTTP request and consumption of its response
+  body. Body reads use the time remaining from the original request budget.
+- Ollama generation uses `stream: false`, while the adapter still reads the
+  HTTP response body in chunks. It counts bytes as they arrive and rejects
+  bodies larger than 5 MiB (5,242,880 bytes) before parsing JSON.
+- For a non-success HTTP status, the adapter attempts to cancel the unread
+  body. If reading fails or the size limit is exceeded, it attempts to cancel
+  through the reader and releases the reader lock. Cleanup is best-effort,
+  and rejected cancellation promises are ignored.
+- Exception translation is scoped to the fetch and body-reading/JSON-parsing
+  steps. A failure associated with the timeout signal yields `TIMEOUT`.
+  A `TypeError` in those steps yields `CONNECTION_ERROR`, including a redirect
+  rejected by fetch. Invalid JSON yields `INVALID_RESPONSE`. A non-success
+  HTTP status yields `HTTP_ERROR`. Request serialization, response shape
+  validation, and completion checks run outside those exception handlers.
+
+The shared provider contract adds these error codes for the HTTP safeguards.
+
+- `DESTINATION_NOT_ALLOWED` identifies a validly formed configuration whose
+  normalized origin is outside the allowlist.
+- `RESPONSE_TOO_LARGE` identifies a response body that exceeds the byte limit.
+- `UNEXPECTED_PROVIDER_ERROR` identifies other exceptions caught during fetch,
+  body reading, or JSON parsing.
+
+Translated transport errors use controlled messages that omit raw exceptions,
+causes, URLs, prompts, and response bodies. HTTP and timeout messages can
+include the status code or configured timeout. On failure, the CLI prints the
+code and message for recognized provider errors, with a generic message for
+`UNEXPECTED_PROVIDER_ERROR` and other exceptions. It omits stack traces and
+sets exit code 1.
 
 ## npm scripts
 
@@ -121,13 +158,21 @@ Ollama service. The workflow performs no inference or deployment.
 ## Current limitations
 
 - The CLI runs a fixed demonstration prompt. Career analysis and interview practice workflows are still planned.
-- The demo uses a loopback URL. Transport-level enforcement of approved destinations and redirects is pending.
-- Use synthetic examples. Do not use real personal data in the current prototype.
+- URL-level restrictions do not guarantee network isolation or service
+  authentication. Custom dispatchers and proxies are outside the verified
+  guarantees.
+- The response size limit applies to bytes read from the body stream. Total
+  process memory usage can exceed that limit.
+- Verification of the HTTP safeguards currently consists of temporary offline
+  scenarios using synthetic data. A permanent automated test suite is still
+  pending.
+- Real personal data remains outside the current prototype scope. Use synthetic
+  examples.
 - Do not commit personal data, CVs, credentials, or API keys.
 
 ## Planned features
 
-- HTTP hardening for destinations and redirects, and privacy safeguards for handling user data.
+- Privacy safeguards for handling user data.
 - Structured model outputs with use-case-specific shape and semantic validation.
 - Career profile and job alignment analysis.
 - Interview practice with tailored questions and feedback.
