@@ -1,5 +1,4 @@
 const ALLOWED_ORIGINS: ReadonlySet<string> = new Set([
-  'http://localhost:11434',
   'http://127.0.0.1:11434',
   'http://[::1]:11434',
 ]);

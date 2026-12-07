@@ -4,7 +4,7 @@ import { ModelProviderError } from './core/errors/model-provider.error.js';
 
 try {
   const provider = new OllamaModelProvider({
-    baseUrl: 'http://localhost:11434',
+    baseUrl: 'http://127.0.0.1:11434',
     model: 'qwen3:4b-instruct',
     timeoutMs: 120_000,
   });
