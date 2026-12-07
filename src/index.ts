@@ -2,13 +2,12 @@ import { OllamaModelProvider } from './infrastructure/providers/ollama/ollama-mo
 
 import { ModelProviderError } from './core/errors/model-provider.error.js';
 
-const provider = new OllamaModelProvider({
-  baseUrl: 'http://localhost:11434',
-  model: 'qwen3:4b-instruct',
-  timeoutMs: 120_000,
-});
-
 try {
+  const provider = new OllamaModelProvider({
+    baseUrl: 'http://localhost:11434',
+    model: 'qwen3:4b-instruct',
+    timeoutMs: 120_000,
+  });
   const response = await provider.generate({
     messages: [
       {

@@ -1,7 +1,4 @@
-import type { ModelMessage } from './model-message.model.js';
+import type { z } from 'zod';
+import type { ModelRequestSchema } from '../schemas/model-request.schema.js';
 
-export interface ModelRequest {
-  messages: readonly ModelMessage[];
-  temperature?: number;
-  maxOutputTokens?: number;
-}
+export type ModelRequest = z.infer<typeof ModelRequestSchema>;
