@@ -10,9 +10,23 @@ import type { OllamaConfig } from './ollama-config.model.js';
 import type { OllamaRequest } from './ollama-request.model.js';
 import type { OllamaResponse } from './ollama-response.model.js';
 import { ModelProviderError } from '../../../core/errors/model-provider.error.js';
+import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
 
 export class OllamaModelProvider implements ModelProvider {
-  constructor(private readonly config: OllamaConfig) {}
+  private readonly config: OllamaConfig;
+
+  constructor(config: OllamaConfig) {
+    const result = OllamaConfigSchema.safeParse(config);
+
+    if (!result.success) {
+      throw new ModelProviderError(
+        'INVALID_CONFIG',
+        'Invalid Ollama provider configuration.',
+      );
+    }
+
+    this.config = result.data;
+  }
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
     const body = this.buildRequest(request);

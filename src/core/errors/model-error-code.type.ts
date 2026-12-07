@@ -1,4 +1,5 @@
 export type ModelErrorCode =
+  | 'INVALID_CONFIG'
   | 'HTTP_ERROR'
   | 'CONNECTION_ERROR'
   | 'TIMEOUT'
