@@ -11,7 +11,7 @@ import type { OllamaRequest } from './ollama-request.model.js';
 import type { OllamaResponse } from './ollama-response.model.js';
 import { ModelProviderError } from '../../../core/errors/model-provider.error.js';
 import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
-
+import { ModelRequestSchema } from '../../../core/schemas/model-request.schema.js';
 export class OllamaModelProvider implements ModelProvider {
   private readonly config: OllamaConfig;
 
@@ -29,7 +29,9 @@ export class OllamaModelProvider implements ModelProvider {
   }
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
-    const body = this.buildRequest(request);
+    const validatedRequest = this.validateRequest(request);
+    const body = this.buildRequest(validatedRequest);
+
     const startedAt = performance.now();
 
     const data = await this.executeRequest(body);
@@ -152,5 +154,18 @@ export class OllamaModelProvider implements ModelProvider {
 
       throw error;
     }
+  }
+
+  private validateRequest(request: ModelRequest): ModelRequest {
+    const result = ModelRequestSchema.safeParse(request);
+
+    if (!result.success) {
+      throw new ModelProviderError(
+        'INVALID_REQUEST',
+        'Invalid model generation request.',
+      );
+    }
+
+    return result.data;
   }
 }

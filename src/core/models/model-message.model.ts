@@ -1,6 +1,6 @@
-export type ModelRole = 'system' | 'user' | 'assistant';
+import type { z } from 'zod';
+import type { ModelMessageSchema } from '../schemas/model-message.schema.js';
 
-export interface ModelMessage {
-  role: ModelRole;
-  content: string;
-}
+export type ModelMessage = z.infer<typeof ModelMessageSchema>;
+
+export type ModelRole = ModelMessage['role'];
