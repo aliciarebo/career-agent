@@ -1,16 +1,17 @@
 import type { ModelProvider } from '../../../core/contracts/model-provider.interface.js';
-
+import {
+  validateOllamaConfig,
+  validateModelRequest,
+  validateOllamaResponse,
+  validateOllamaCompletion,
+} from './ollama.validator.js';
 import type { ModelRequest } from '../../../core/models/model-request.model.js';
 import { buildOllamaRequest, mapOllamaResponse } from './ollama.mapper.js';
 import type { ModelResponse } from '../../../core/models/model-response.model.js';
-import { isAllowedOllamaDestination } from './security/ollama-destination.policy.js';
-import { OllamaResponseSchema } from './schemas/ollama-response.schema.js';
 import type { OllamaConfig } from './ollama-config.model.js';
 import type { OllamaRequest } from './ollama-request.model.js';
 import type { OllamaResponse } from './ollama-response.model.js';
 import { ModelProviderError } from '../../../core/errors/model-provider.error.js';
-import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
-import { ModelRequestSchema } from '../../../core/schemas/model-request.schema.js';
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 class ResponseSizeLimitError extends Error {
@@ -23,59 +24,21 @@ export class OllamaModelProvider implements ModelProvider {
   private readonly config: OllamaConfig;
 
   constructor(config: OllamaConfig) {
-    const result = OllamaConfigSchema.safeParse(config);
-
-    if (!result.success) {
-      throw new ModelProviderError(
-        'INVALID_CONFIG',
-        'Invalid Ollama provider configuration.',
-      );
-    }
-
-    if (!isAllowedOllamaDestination(result.data.baseUrl)) {
-      throw new ModelProviderError(
-        'DESTINATION_NOT_ALLOWED',
-        'Ollama provider destination is not allowed.',
-      );
-    }
-
-    this.config = result.data;
+    this.config = validateOllamaConfig(config);
   }
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
-    const validatedRequest = this.validateRequest(request);
+    const validatedRequest = validateModelRequest(request);
+
     const body = buildOllamaRequest(validatedRequest, this.config.model);
 
     const startedAt = performance.now();
 
     const data = await this.executeRequest(body);
 
-    this.validateCompletion(data);
+    validateOllamaCompletion(data);
 
     return mapOllamaResponse(data, performance.now() - startedAt);
-  }
-
-  private validateCompletion(response: OllamaResponse): void {
-    if (!response.done) {
-      throw new ModelProviderError(
-        'INCOMPLETE_GENERATION',
-        'Ollama generation did not complete.',
-      );
-    }
-
-    if (response.done_reason === 'length') {
-      throw new ModelProviderError(
-        'OUTPUT_TRUNCATED',
-        'Ollama generation exceeded the output token limit.',
-      );
-    }
-
-    if (response.message.content.trim().length === 0) {
-      throw new ModelProviderError(
-        'INVALID_RESPONSE',
-        'Ollama returned empty response content.',
-      );
-    }
   }
 
   private async executeRequest(body: OllamaRequest): Promise<OllamaResponse> {
@@ -96,33 +59,7 @@ export class OllamaModelProvider implements ModelProvider {
 
     const data = await this.parseResponse(response, signal);
 
-    return this.validateResponse(data);
-  }
-
-  private validateRequest(request: ModelRequest): ModelRequest {
-    const result = ModelRequestSchema.safeParse(request);
-
-    if (!result.success) {
-      throw new ModelProviderError(
-        'INVALID_REQUEST',
-        'Invalid model generation request.',
-      );
-    }
-
-    return result.data;
-  }
-
-  private validateResponse(data: unknown): OllamaResponse {
-    const result = OllamaResponseSchema.safeParse(data);
-
-    if (!result.success) {
-      throw new ModelProviderError(
-        'INVALID_RESPONSE',
-        'Invalid Ollama response structure.',
-      );
-    }
-
-    return result.data;
+    return validateOllamaResponse(data);
   }
 
   private buildEndpoint(): URL {
