@@ -23,6 +23,7 @@ CareerAgent is an early-stage local prototype for an AI-powered career intellige
 - TypeScript with strict type checking, ECMAScript modules, and `tsx` for development
 - Ollama with `qwen3:4b-instruct` for local inference
 - Zod for runtime validation and inferred TypeScript types
+- Vitest for automated tests and V8 for coverage
 - Prettier for formatting
 
 ## Architecture
@@ -136,24 +137,79 @@ sets exit code 1.
 
 ## npm scripts
 
-| Command                | Purpose                                                                    |
-| ---------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`          | Run the TypeScript demonstration with `tsx`.                               |
-| `npm run build`        | Compile TypeScript into `dist/`.                                           |
-| `npm start`            | Run the compiled demonstration.                                            |
-| `npm run typecheck`    | Check TypeScript types without emitting files.                             |
-| `npm run format`       | Apply the configured Prettier formatting.                                  |
-| `npm run format:check` | Check formatting without changing files.                                   |
-| `npm run validate`     | Check formatting and types, then build to `dist/`.                         |
-| `npm run validate:fix` | Rewrite files with Prettier, then run `validate`, which builds to `dist/`. |
+| Command                  | Purpose                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `npm run dev`            | Run the TypeScript demonstration with `tsx`.                               |
+| `npm run build`          | Compile TypeScript into `dist/`.                                           |
+| `npm start`              | Run the compiled demonstration.                                            |
+| `npm run typecheck`      | Check TypeScript types without emitting files.                             |
+| `npm run typecheck:test` | Typecheck source, tests, and Vitest configuration without emitting files.  |
+| `npm test`               | Run all tests once.                                                        |
+| `npm run test:watch`     | Run Vitest in watch mode locally.                                          |
+| `npm run test:coverage`  | Run all tests once, generate V8 reports, and enforce coverage thresholds.  |
+| `npm run format`         | Apply the configured Prettier formatting.                                  |
+| `npm run format:check`   | Check formatting without changing files.                                   |
+| `npm run validate`       | Check formatting and types for source and tests, then build to `dist/`.    |
+| `npm run validate:fix`   | Rewrite files with Prettier, then run `validate`, which builds to `dist/`. |
+
+## Testing
+
+Vitest runs isolated `tests/**/*.spec.ts` suites in Node.js. The test
+configuration uses explicit Vitest imports and resets mocks and stubs between
+tests.
+
+| Location                    | Responsibility                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/`               | Check schemas, provider errors, destination policy, and the fetch guard in isolation.                                                   |
+| `tests/integration/ollama/` | Exercise the provider across validation, request construction, response mapping, and HTTP safeguards with mocked fetch.                 |
+| `tests/integration/cli/`    | Import the real CLI entry point in-process and check console calls and exit-code handling with mocked fetch.                            |
+| `tests/fixtures/`           | Store synthetic data and factories. `createOllamaResponse` returns a fresh valid response with optional overrides for individual cases. |
+| `tests/setup/`              | Install the fetch guard before suite modules load.                                                                                      |
+
+The guard replaces global `fetch` with a function that rejects with
+`TEST_NETWORK_BLOCKED`. Tests that need transport behavior install typed
+fetch stubs. The setup removes global stubs and reinstalls the guard after
+each test. This guard covers global fetch calls in the Vitest environment.
+Other network APIs and subprocesses are outside its scope.
+
+V8 coverage measures `src/**/*.ts` and enforces a global minimum of 95%
+for each metric: statements, branches, functions, and lines. The coverage
+command prints a text report and writes HTML and JSON summary reports to
+the ignored `coverage/` directory.
+
+On December 8, 2026, a local Windows run of `npm run test:coverage` with
+Node.js 24.23.0 and Vitest 5.1.2 passed **213 tests in 10 files**. It measured
+**98.44% statements, 97.14% branches, 100% functions, and 98.44% lines**.
+These results describe that run. Use a fresh run to verify later revisions.
+
+Mocked transport exercises the adapter's options, response handling, and
+error mapping. Live HTTP behavior, proxy and dispatcher behavior, and
+interoperability with an Ollama server remain outside its coverage.
+In-process CLI tests assert console calls and `process.exitCode`. Compiled
+CLI startup, shell behavior, and subprocess output and exit status remain
+outside their coverage. The deterministic suite checks software behavior
+with known inputs and expected results. Future AI evaluations will assess
+model output quality against use-case criteria.
 
 ## Continuous integration
 
 The GitHub Actions `CI` workflow runs the `Validate` job on pull requests
 targeting `main`, pushes to `main`, and manual dispatch. It uses Ubuntu and
-Node.js 24, installs locked dependencies with `npm ci`, then runs formatting
-checks, TypeScript checks, and compilation. These validation steps require no
-Ollama service. The workflow performs no inference or deployment.
+Node.js 24 and installs locked dependencies with `npm ci` before running
+formatting checks, source and test type checks, coverage tests, and the build.
+
+For coverage, the workflow uses `sudo -n unshare --net` to create a Linux
+network namespace and `setpriv` to drop to the runner UID and GID, initialize
+its supplementary groups, and prevent gaining new privileges. Before Vitest
+runs, the wrapper verifies that the namespace differs from the original,
+both real and effective UIDs are non-root, `NoNewPrivs` is active, loopback is
+the only interface, and both IPv4 and IPv6 routing tables are empty.
+
+The wrapper records the absolute Node.js and npm paths and the Node.js version
+before entering the namespace. Inside, it prepends the original Node.js
+directory to `PATH` and verifies both executable paths and the Node.js version
+before executing npm. A failed setup or verification aborts the coverage step.
+Verification of this workflow on a Linux runner is still pending.
 
 ## Current limitations
 
@@ -163,9 +219,6 @@ Ollama service. The workflow performs no inference or deployment.
   guarantees.
 - The response size limit applies to bytes read from the body stream. Total
   process memory usage can exceed that limit.
-- Verification of the HTTP safeguards currently consists of temporary offline
-  scenarios using synthetic data. A permanent automated test suite is still
-  pending.
 - Real personal data remains outside the current prototype scope. Use synthetic
   examples.
 - Do not commit personal data, CVs, credentials, or API keys.
@@ -176,7 +229,7 @@ Ollama service. The workflow performs no inference or deployment.
 - Structured model outputs with use-case-specific shape and semantic validation.
 - Career profile and job alignment analysis.
 - Interview practice with tailored questions and feedback.
-- Offline automated tests with Vitest and linting with ESLint.
+- Linting with ESLint.
 - Deployment automation.
 
 ## Author
