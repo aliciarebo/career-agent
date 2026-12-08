@@ -8,6 +8,10 @@ const minimalResponse = {
 };
 
 describe('OllamaResponseSchema', () => {
+  it('rejects a null response', () => {
+    expect(OllamaResponseSchema.safeParse(null).success).toBe(false);
+  });
+
   it('accepts a minimal response with optional fields omitted', () => {
     expect(OllamaResponseSchema.parse(minimalResponse)).toStrictEqual(
       minimalResponse,
