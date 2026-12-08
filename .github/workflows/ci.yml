@@ -42,5 +42,63 @@ jobs:
       - name: Check types
         run: npm run typecheck
 
+      - name: Typecheck tests
+        run: npm run typecheck:test
+
+      - name: Run tests with coverage and network isolation
+        shell: bash
+        run: |
+          node_path=$(type -P node)
+          npm_path=$(type -P npm)
+          if [[ "$node_path" != /* || ! -x "$node_path" || "$npm_path" != /* || ! -x "$npm_path" ]]; then
+            echo "Node.js and npm must resolve to absolute executable paths" >&2
+            exit 1
+          fi
+          expected_node_version=$("$node_path" --version)
+          [[ -n "$expected_node_version" ]]
+
+          original_netns=$(readlink "/proc/$$/ns/net")
+          runner_uid=$(id -u)
+          runner_gid=$(id -g)
+          sudo -n unshare --net -- \
+            setpriv \
+              --reuid "$runner_uid" \
+              --regid "$runner_gid" \
+              --init-groups \
+              --no-new-privs \
+              bash -euo pipefail -c '
+                fail() {
+                  echo "Network isolation check failed: $1" >&2
+                  exit 1
+                }
+
+                current_netns=$(readlink "/proc/$$/ns/net") || fail "cannot read network namespace"
+                [[ -n "$1" && -n "$current_netns" && "$current_netns" != "$1" ]] || fail "network namespace was not isolated"
+                (( UID != 0 && EUID != 0 )) || fail "test process has a root UID"
+                grep -qx "NoNewPrivs:[[:space:]]*1" "/proc/$$/status" || fail "NoNewPrivs could not be verified"
+
+                interfaces=$(ip -o link show) || fail "cannot list network interfaces"
+                loopback=$(ip -o link show dev lo) || fail "cannot inspect loopback interface"
+                [[ -n "$loopback" && "$interfaces" == "$loopback" ]] || fail "unexpected network interface"
+
+                ipv4_routes=$(ip -4 route show table all) || fail "cannot list IPv4 routes"
+                ipv6_routes=$(ip -6 route show table all) || fail "cannot list IPv6 routes"
+                [[ -z "$ipv4_routes" && -z "$ipv6_routes" ]] || fail "unexpected network route"
+
+                node_path=$2
+                npm_path=$3
+                expected_node_version=$4
+                export PATH="${node_path%/*}:$PATH"
+
+                resolved_node=$(type -P node) || fail "cannot resolve Node.js"
+                resolved_npm=$(type -P npm) || fail "cannot resolve npm"
+                [[ "$resolved_node" == "$node_path" && -x "$resolved_node" ]] || fail "unexpected Node.js executable"
+                [[ "$resolved_npm" == "$npm_path" && -x "$resolved_npm" ]] || fail "unexpected npm executable"
+                actual_node_version=$("$resolved_node" --version) || fail "cannot read Node.js version"
+                [[ "$actual_node_version" == "$expected_node_version" ]] || fail "unexpected Node.js version"
+
+                exec "$resolved_npm" run test:coverage
+              ' isolation-check "$original_netns" "$node_path" "$npm_path" "$expected_node_version"
+
       - name: Build
         run: npm run build

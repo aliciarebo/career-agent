@@ -78,23 +78,39 @@ Read `package.json` and `tsconfig.json` before selecting checks.
 
 - `npm run format:check` checks formatting.
 - `npm run typecheck` checks types without emitting files.
+- `npm run typecheck:test` checks source, tests, and Vitest configuration
+  without emitting files.
 - `npm run build` compiles to `dist/`.
+- `npm run validate` runs formatting and both type checks, then builds.
+- `npm test` runs the deterministic suite once. `npm run test:coverage` also
+  generates V8 coverage and enforces the global thresholds.
 - `npm run format` rewrites files. Use it only within authorized write scope.
 - `npm run dev` and `npm start` run the demo and invoke Ollama. They are live
   inference, never routine validation.
 
 The GitHub Actions `CI` workflow runs the `Validate` job on pull requests
 targeting `main`, pushes to `main`, and manual dispatch. The job uses Ubuntu and
-Node.js 24, installs locked dependencies with `npm ci`, then checks formatting,
-checks types, and compiles the project. CI uses network access for checkout,
-Node.js setup, and dependency installation. The validation scripts require no
-external services. The job does not run the demo or start Ollama.
+Node.js 24, installs locked dependencies with `npm ci`, then checks formatting
+and source and test types, runs coverage tests in a Linux network namespace,
+and builds. CI uses network access for checkout, Node.js setup, and dependency
+installation. The job does not run the demo or start Ollama.
 
-Use deterministic tests with synthetic fixtures, fake `ModelProvider`
-implementations for application behavior, and mocked transport for adapter
-behavior. Test observable behavior and errors. Add regression coverage when
-applicable and the harness is available. Never weaken or remove assertions to
-make tests pass. Tests must make no live requests, including to local Ollama.
+Add or update relevant automated tests for every new behavior and bug fix,
+including regression tests that reproduce the behavior affected by a fix.
+Test observable behavior and errors with deterministic synthetic fixtures,
+fake `ModelProvider` implementations for application behavior, and mocked
+transport for adapter behavior. Automated tests must never use live inference
+(including local Ollama), external connections, sensitive data, or explicit
+`any`.
+
+Preserve the global minimum of 95% for statements, branches, functions, and
+lines. Preserve the fetch guard and CI network namespace, privilege dropping,
+fail-closed verification, and Node.js executable checks. Never weaken or
+remove assertions or lower coverage thresholds to make tests pass.
+
+Before claiming implementation success, run `npm run validate` and
+`npm run test:coverage` locally against the final changes and require both
+to pass. Report unavailable or failing checks and the validation still pending.
 
 Record exact commands and observed results, or why a check was skipped or
 unavailable. Reuse evidence only when the code state, command, scope,
@@ -120,9 +136,9 @@ Before enabling real CV processing, implement data minimization, redaction,
 access, retention, deletion, and external transfer controls. Before enabling a
 paid provider, enforce request and spending limits.
 
-No automated test runner, lint script, deployment workflow, or hosted-provider
-SDK is configured. Select and add tooling only in approved changes. Report
-missing checks explicitly.
+No lint script, deployment workflow, or hosted-provider SDK is configured.
+Select and add tooling only in approved changes. Report missing checks
+explicitly.
 
 ## Communication
 
