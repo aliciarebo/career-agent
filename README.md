@@ -24,6 +24,7 @@ CareerAgent is an early-stage local prototype for an AI-powered career intellige
 - Ollama with `qwen3:4b-instruct` for local inference
 - Zod for runtime validation and inferred TypeScript types
 - Vitest for automated tests and V8 for coverage
+- ESLint with typescript-eslint for type-aware static analysis
 - Prettier for formatting
 
 ## Architecture
@@ -38,10 +39,12 @@ The project follows a small ports-and-adapters structure inspired by Clean Archi
 
 ## Local setup
 
-Running the demo with `npm run dev` or `npm start` requires explicit human
-approval for local inference. Confirm the destination, purpose, and permitted
-data before running either command. Installation and model downloads are
-separate operations that require approval before making external requests.
+The steps below are for people setting up and running CareerAgent locally.
+Automated agents must obtain explicit human approval before running
+`npm run dev` or `npm start`, including confirmation of the inference
+destination, purpose, and permitted data. Agents also need explicit approval
+before installing dependencies or making any external request, including
+downloads.
 
 You need Node.js 24.x with npm, Ollama, and enough local disk space and memory to run the model.
 
@@ -149,8 +152,46 @@ sets exit code 1.
 | `npm run test:coverage`  | Run all tests once, generate V8 reports, and enforce coverage thresholds.  |
 | `npm run format`         | Apply the configured Prettier formatting.                                  |
 | `npm run format:check`   | Check formatting without changing files.                                   |
-| `npm run validate`       | Check formatting and types for source and tests, then build to `dist/`.    |
-| `npm run validate:fix`   | Rewrite files with Prettier, then run `validate`, which builds to `dist/`. |
+| `npm run lint`           | Check source and test TypeScript with ESLint.                              |
+| `npm run lint:fix`       | Apply available ESLint fixes and report remaining violations.              |
+| `npm run validate`       | Check formatting, lint, check source and test types, and build to `dist/`. |
+| `npm run validate:fix`   | Apply Prettier formatting, then run the checks and build in `validate`.    |
+
+## Linting
+
+ESLint uses Flat Config in `eslint.config.mjs`. It combines the recommended
+JavaScript and type-checked typescript-eslint rules. The parser's
+`projectService` uses TypeScript's project service to supply type information
+to lint rules.
+
+The lint scripts target `src` and `tests`. Rules apply to `src/**/*.ts` and
+`tests/**/*.ts`, and the config globally ignores `dist/`, `coverage/`,
+`node_modules/`, and `data/`. Both lint commands require zero errors and zero
+warnings (`--max-warnings=0`). Run `npm run lint:fix` separately to apply ESLint
+fixes.
+
+Key typescript-eslint rules include the following.
+
+- `no-explicit-any` rejects explicit `any` annotations.
+- `no-floating-promises` accepts awaiting or returning a promise, attaching a
+  rejection handler, or marking the expression with `void`. By itself, `void`
+  discards the expression's value and leaves any rejection unhandled. The
+  repository prohibits using `void` solely to silence lint. Intentionally
+  detached promises must handle rejection appropriately.
+- `no-unsafe-assignment` flags assignments that let values typed as `any` flow
+  into variables or properties. Use `unknown` and narrow or validate it before use.
+- `consistent-type-imports` requires `import type` for imports used only as types.
+- `no-non-null-assertion` rejects postfix `!` assertions. Narrow the value or
+  handle the missing case.
+- `@typescript-eslint/no-unused-vars` reports unused bindings as errors.
+  The `argsIgnorePattern`, `varsIgnorePattern`, and `caughtErrorsIgnorePattern`
+  options all use `^_`, which exempts arguments, variables, and caught errors
+  whose names start with an underscore.
+
+ESLint flags code patterns such as unmanaged promises. Prettier checks and
+rewrites formatting. TypeScript checks type correctness and compiles the source
+for the build. Vitest executes tests to verify behavior and reports coverage
+through V8 when requested.
 
 ## Testing
 
@@ -196,7 +237,8 @@ model output quality against use-case criteria.
 The GitHub Actions `CI` workflow runs the `Validate` job on pull requests
 targeting `main`, pushes to `main`, and manual dispatch. It uses Ubuntu and
 Node.js 24 and installs locked dependencies with `npm ci` before running
-formatting checks, source and test type checks, coverage tests, and the build.
+formatting checks, `npm run lint`, source and test type checks, coverage tests,
+and the build.
 
 For coverage, the workflow uses `sudo -n unshare --net` to create a Linux
 network namespace and `setpriv` to drop to the runner UID and GID, initialize
@@ -209,7 +251,8 @@ The wrapper records the absolute Node.js and npm paths and the Node.js version
 before entering the namespace. Inside, it prepends the original Node.js
 directory to `PATH` and verifies both executable paths and the Node.js version
 before executing npm. A failed setup or verification aborts the coverage step.
-Verification of this workflow on a Linux runner is still pending.
+PR #5 validated the coverage step's network isolation on a Linux runner.
+Verification of the ESLint integration on a Linux runner is pending for PR #6.
 
 ## Current limitations
 
@@ -229,7 +272,6 @@ Verification of this workflow on a Linux runner is still pending.
 - Structured model outputs with use-case-specific shape and semantic validation.
 - Career profile and job alignment analysis.
 - Interview practice with tailored questions and feedback.
-- Linting with ESLint.
 - Deployment automation.
 
 ## Author

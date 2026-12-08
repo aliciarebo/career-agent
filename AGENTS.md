@@ -13,11 +13,20 @@ Ollama. Career analysis, CV processing, and interview practice are planned.
 - `src/index.ts` selects the concrete provider and runs the demo.
 
 Use Node.js 24, npm, strict TypeScript, ESM with NodeNext, and the repository's
-Prettier configuration. Never use explicit `any`. Follow existing conventions,
+Prettier and ESLint configurations. Follow existing conventions,
 preserve supported behavior, and keep changes focused. Application workflows
 must depend on `ModelProvider`. Keep provider SDKs, transport details, and
 provider-specific payloads and errors out of the core. Map provider failures to
 the shared error contract at the adapter boundary.
+
+Never use explicit `any`, unsafe type assertions, or unmanaged promises.
+Narrow or validate unknown values before use. Await or return promises so
+callers can handle failures. Intentionally detached promises must handle
+rejection appropriately. ESLint's `no-floating-promises` accepts `void`, which
+discards the expression's value and leaves rejection handling to the code.
+Never use `void` solely to silence lint. Never weaken or disable lint rules to
+make validation pass. Rule exceptions require explicit human approval and a
+documented justification.
 
 ## Trust, privacy, and cost rules
 
@@ -77,11 +86,17 @@ Approval for implementation does not authorize those operations.
 Read `package.json` and `tsconfig.json` before selecting checks.
 
 - `npm run format:check` checks formatting.
+- `npm run lint` checks source and test TypeScript with ESLint and requires zero
+  errors and zero warnings.
+- `npm run lint:fix` applies available ESLint fixes. Use it only within authorized
+  write scope.
 - `npm run typecheck` checks types without emitting files.
 - `npm run typecheck:test` checks source, tests, and Vitest configuration
   without emitting files.
 - `npm run build` compiles to `dist/`.
-- `npm run validate` runs formatting and both type checks, then builds.
+- `npm run validate` checks formatting, runs lint and both type checks, then builds.
+- `npm run validate:fix` applies Prettier formatting and runs `npm run validate`.
+  Use it only within authorized write scope.
 - `npm test` runs the deterministic suite once. `npm run test:coverage` also
   generates V8 coverage and enforces the global thresholds.
 - `npm run format` rewrites files. Use it only within authorized write scope.
@@ -91,7 +106,7 @@ Read `package.json` and `tsconfig.json` before selecting checks.
 The GitHub Actions `CI` workflow runs the `Validate` job on pull requests
 targeting `main`, pushes to `main`, and manual dispatch. The job uses Ubuntu and
 Node.js 24, installs locked dependencies with `npm ci`, then checks formatting
-and source and test types, runs coverage tests in a Linux network namespace,
+and lint, checks source and test types, runs coverage tests in a Linux network namespace,
 and builds. CI uses network access for checkout, Node.js setup, and dependency
 installation. The job does not run the demo or start Ollama.
 
@@ -108,9 +123,10 @@ lines. Preserve the fetch guard and CI network namespace, privilege dropping,
 fail-closed verification, and Node.js executable checks. Never weaken or
 remove assertions or lower coverage thresholds to make tests pass.
 
-Before claiming implementation success, run `npm run validate` and
-`npm run test:coverage` locally against the final changes and require both
-to pass. Report unavailable or failing checks and the validation still pending.
+Before claiming implementation success, require ESLint to pass as part of
+`npm run validate` and require `npm run test:coverage` to pass. Run both commands
+locally against the final changes. Report unavailable or failing checks and the
+validation still pending.
 
 Record exact commands and observed results, or why a check was skipped or
 unavailable. Reuse evidence only when the code state, command, scope,
@@ -136,7 +152,7 @@ Before enabling real CV processing, implement data minimization, redaction,
 access, retention, deletion, and external transfer controls. Before enabling a
 paid provider, enforce request and spending limits.
 
-No lint script, deployment workflow, or hosted-provider SDK is configured.
+No deployment workflow or hosted-provider SDK is configured.
 Select and add tooling only in approved changes. Report missing checks
 explicitly.
 
