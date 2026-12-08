@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 
-const blockedFetch: typeof fetch = async () => {
-  throw new Error('TEST_NETWORK_BLOCKED');
-};
+const blockedFetch: typeof fetch = () =>
+  Promise.reject(new Error('TEST_NETWORK_BLOCKED'));
 
 globalThis.fetch = blockedFetch;
 
