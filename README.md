@@ -31,11 +31,35 @@ CareerAgent is an early-stage local prototype for an AI-powered career intellige
 
 The project follows a small ports-and-adapters structure inspired by Clean Architecture.
 
-| Location                               | Responsibility                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/core/`                            | Defines the model provider interface, request and response types, usage metrics, and provider error codes.                           |
-| `src/infrastructure/providers/ollama/` | Implements the provider interface and handles Ollama-specific payloads, HTTP communication, response mapping, and completion checks. |
-| `src/index.ts`                         | Configures the Ollama adapter and runs the CLI demonstration with a fixed sample prompt.                                             |
+| Location                               | Responsibility                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `src/core/`                            | Defines `ModelProvider`, generation contracts, request schemas, usage, and errors.   |
+| `src/infrastructure/providers/ollama/` | Implements the Ollama adapter, including its payload types, schemas, and URL policy. |
+| `src/index.ts`                         | Selects and configures the provider and runs the CLI with a fixed synthetic prompt.  |
+
+Within the adapter:
+
+- `OllamaModelProvider` implements `ModelProvider`, orchestrates generation,
+  and measures elapsed time from the HTTP call through response validation.
+- `OllamaHttpClient` owns the endpoint, fetch options, timeout, body size limit
+  and cleanup, JSON parsing, and transport error translation. It returns
+  parsed data as `unknown`.
+- `ollama.mapper.ts` builds the non-streaming Ollama payload from the validated
+  request and maps a validated Ollama response to `ModelResponse`, including
+  latency and token usage.
+- `ollama.validator.ts` validates configuration, requests, response shape,
+  and completion, and reports failures through `ModelProviderError`.
+  Both configuration validators apply the same destination policy in `security/`.
+- In `schemas/`, `OllamaHttpConfigSchema` defines the shared URL and timeout
+  constraints. `OllamaConfigSchema` extends it with the model name.
+
+On construction, the provider validates its full configuration and passes the
+URL and timeout to the HTTP client, which validates its own configuration.
+For each generation, the provider validates the core request and maps it to
+an Ollama payload. The client sends the payload and parses the response.
+The provider validates the returned data's shape and completion before
+mapping it to the core response. Application workflows depend on
+`ModelProvider`, and Ollama-specific details stay inside the adapter.
 
 ## Local setup
 
@@ -199,13 +223,20 @@ Vitest runs isolated `tests/**/*.spec.ts` suites in Node.js. The test
 configuration uses explicit Vitest imports and resets mocks and stubs between
 tests.
 
-| Location                    | Responsibility                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/unit/`               | Check schemas, provider errors, destination policy, and the fetch guard in isolation.                                                   |
-| `tests/integration/ollama/` | Exercise the provider across validation, request construction, response mapping, and HTTP safeguards with mocked fetch.                 |
-| `tests/integration/cli/`    | Import the real CLI entry point in-process and check console calls and exit-code handling with mocked fetch.                            |
-| `tests/fixtures/`           | Store synthetic data and factories. `createOllamaResponse` returns a fresh valid response with optional overrides for individual cases. |
-| `tests/setup/`              | Install the fetch guard before suite modules load.                                                                                      |
+| Location                                      | Responsibility                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `tests/unit/core/`                            | Check core request and message schemas and provider errors.                                        |
+| `tests/unit/infrastructure/providers/ollama/` | Check schemas, destination policy, mapper, validator, and HTTP client behavior in isolation.       |
+| `tests/unit/network-guard.spec.ts`            | Verify the fetch guard.                                                                            |
+| `tests/integration/ollama/`                   | Cover provider orchestration, validation order, and sanitized error propagation with mocked fetch. |
+| `tests/integration/cli/`                      | Run the CLI in-process and check console calls and exit-code handling with mocked fetch.           |
+| `tests/fixtures/` and `tests/helpers/`        | Provide synthetic response fixtures and HTTP test helpers.                                         |
+| `tests/setup/`                                | Install the fetch guard before suite modules load.                                                 |
+
+The HTTP client unit suites cover configuration and request execution,
+transport errors, timeout behavior, and response body handling with mocked
+fetch. The integration suites exercise representative paths through the
+assembled components.
 
 The guard replaces global `fetch` with a function that rejects with
 `TEST_NETWORK_BLOCKED`. Tests that need transport behavior install typed
@@ -219,8 +250,8 @@ command prints a text report and writes HTML and JSON summary reports to
 the ignored `coverage/` directory.
 
 On December 8, 2026, a local Windows run of `npm run test:coverage` with
-Node.js 24.23.0 and Vitest 5.1.2 passed **213 tests in 10 files**. It measured
-**98.44% statements, 97.14% branches, 100% functions, and 98.44% lines**.
+Node.js 24.23.0 and Vitest 5.1.2 passed **238 tests in 15 files**. It measured
+**100% coverage for statements, branches, functions, and lines**.
 These results describe that run. Use a fresh run to verify later revisions.
 
 Mocked transport exercises the adapter's options, response handling, and
@@ -252,7 +283,9 @@ before entering the namespace. Inside, it prepends the original Node.js
 directory to `PATH` and verifies both executable paths and the Node.js version
 before executing npm. A failed setup or verification aborts the coverage step.
 PR #5 validated the coverage step's network isolation on a Linux runner.
-Verification of the ESLint integration on a Linux runner is pending for PR #6.
+PR #6 validated the ESLint quality gate on a Linux runner and was merged
+as `dc3a7d4`. Remote CI execution for the current Ollama provider and test
+refactoring is pending.
 
 ## Current limitations
 

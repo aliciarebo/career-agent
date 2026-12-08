@@ -59,26 +59,18 @@ describe('CareerAgent CLI', { concurrent: false }, () => {
 
     await runCli();
 
-    expect(consoleLog).toHaveBeenCalledWith(
-      'Response:',
-      ollamaResponse.message.content,
-    );
-    expect(consoleLog).toHaveBeenCalledWith('Provider:', 'ollama');
-    expect(consoleLog).toHaveBeenCalledWith('Model:', ollamaResponse.model);
-    expect(consoleLog).toHaveBeenCalledWith(
-      'Duration (ms):',
-      expect.any(Number),
-    );
     const duration: unknown = consoleLog.mock.calls.find(
       ([label]) => label === 'Duration (ms):',
     )?.[1];
     expect(Number.isFinite(duration)).toBe(true);
     expect(duration).toBeGreaterThanOrEqual(0);
-    expect(consoleLog).toHaveBeenCalledWith('Token usage:', {
-      inputTokens: 30,
-      outputTokens: 10,
-      totalTokens: 40,
-    });
+    expect(consoleLog.mock.calls).toStrictEqual([
+      ['Response:', ollamaResponse.message.content],
+      ['Provider:', 'ollama'],
+      ['Model:', ollamaResponse.model],
+      ['Duration (ms):', duration],
+      ['Token usage:', { inputTokens: 30, outputTokens: 10, totalTokens: 40 }],
+    ]);
     expect(consoleError).not.toHaveBeenCalled();
     expect(process.exitCode ?? 0).toBe(0);
   });

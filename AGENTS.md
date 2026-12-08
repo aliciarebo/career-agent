@@ -9,7 +9,18 @@ Ollama. Career analysis, CV processing, and interview practice are planned.
 - `src/core/` defines provider-independent generation contracts, models, usage,
   and error codes.
 - `src/infrastructure/providers/ollama/` contains Ollama configuration, transport,
-  payloads, and response mapping.
+  payloads, validation, and response mapping. Implement new behavior in the
+  component responsible for it:
+  - `OllamaModelProvider` implements `ModelProvider`, orchestrates generation,
+    and measures elapsed time.
+  - `OllamaHttpClient` owns endpoint construction, HTTP, timeouts, response
+    body handling, JSON parsing to `unknown`, and transport error translation.
+  - The mapper converts validated inputs to Ollama payloads and validated
+    responses to core results.
+  - The validator applies schemas and the shared destination policy, checks
+    generation completion, and reports validation failures as provider errors.
+  - The HTTP configuration schema defines the URL and timeout constraints.
+    The provider configuration schema extends it with the model name.
 - `src/index.ts` selects the concrete provider and runs the demo.
 
 Use Node.js 24, npm, strict TypeScript, ESM with NodeNext, and the repository's
@@ -117,6 +128,18 @@ fake `ModelProvider` implementations for application behavior, and mocked
 transport for adapter behavior. Automated tests must never use live inference
 (including local Ollama), external connections, sensitive data, or explicit
 `any`.
+
+Align unit tests with component responsibilities. Keep representative
+integration tests for generation orchestration and error propagation across
+component boundaries. Preserve meaningful behavioral guarantees during
+refactoring. Test counts and file placement may change when the resulting
+suite still verifies those guarantees.
+
+Before a substantial test reorganization, record an identifiable baseline
+such as a commit with a clean working tree or a reproducible snapshot that
+includes relevant uncommitted changes. Record the validation results and
+compare the behaviors and failure cases exercised before and after the change.
+State any gaps when the baseline cannot be established.
 
 Preserve the global minimum of 95% for statements, branches, functions, and
 lines. Preserve the fetch guard and CI network namespace, privilege dropping,
