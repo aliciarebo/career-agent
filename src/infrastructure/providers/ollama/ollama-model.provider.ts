@@ -1,10 +1,9 @@
 import type { ModelProvider } from '../../../core/contracts/model-provider.interface.js';
 
 import type { ModelRequest } from '../../../core/models/model-request.model.js';
-
+import { buildOllamaRequest, mapOllamaResponse } from './ollama.mapper.js';
 import type { ModelResponse } from '../../../core/models/model-response.model.js';
 import { isAllowedOllamaDestination } from './security/ollama-destination.policy.js';
-import type { ModelUsage } from '../../../core/models/model-usage.model.js';
 import { OllamaResponseSchema } from './schemas/ollama-response.schema.js';
 import type { OllamaConfig } from './ollama-config.model.js';
 import type { OllamaRequest } from './ollama-request.model.js';
@@ -45,7 +44,7 @@ export class OllamaModelProvider implements ModelProvider {
 
   async generate(request: ModelRequest): Promise<ModelResponse> {
     const validatedRequest = this.validateRequest(request);
-    const body = this.buildRequest(validatedRequest);
+    const body = buildOllamaRequest(validatedRequest, this.config.model);
 
     const startedAt = performance.now();
 
@@ -53,52 +52,7 @@ export class OllamaModelProvider implements ModelProvider {
 
     this.validateCompletion(data);
 
-    return this.mapResponse(data, performance.now() - startedAt);
-  }
-
-  private buildRequest(request: ModelRequest): OllamaRequest {
-    return {
-      model: this.config.model,
-      messages: request.messages,
-      stream: false,
-      think: false,
-      options: {
-        ...(request.temperature !== undefined
-          ? { temperature: request.temperature }
-          : {}),
-        ...(request.maxOutputTokens !== undefined
-          ? { num_predict: request.maxOutputTokens }
-          : {}),
-      },
-    };
-  }
-
-  private mapResponse(
-    response: OllamaResponse,
-    elapsedMs: number,
-  ): ModelResponse {
-    return {
-      content: response.message.content,
-      model: response.model,
-      provider: 'ollama',
-      durationMs: elapsedMs,
-      usage: this.mapUsage(response),
-    };
-  }
-
-  private mapUsage(response: OllamaResponse): ModelUsage | null {
-    if (
-      response.prompt_eval_count === undefined ||
-      response.eval_count === undefined
-    ) {
-      return null;
-    }
-
-    return {
-      inputTokens: response.prompt_eval_count,
-      outputTokens: response.eval_count,
-      totalTokens: response.prompt_eval_count + response.eval_count,
-    };
+    return mapOllamaResponse(data, performance.now() - startedAt);
   }
 
   private validateCompletion(response: OllamaResponse): void {
