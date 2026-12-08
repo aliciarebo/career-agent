@@ -6,6 +6,8 @@ import type { OllamaResponse } from './ollama-response.model.js';
 import { OllamaConfigSchema } from './schemas/ollama-config.schema.js';
 import { OllamaResponseSchema } from './schemas/ollama-response.schema.js';
 import { isAllowedOllamaDestination } from './security/ollama-destination.policy.js';
+import type { OllamaHttpConfig } from './ollama-http-config.model.js';
+import { OllamaHttpConfigSchema } from './schemas/ollama-http-config.schema.js';
 
 export function validateOllamaConfig(config: OllamaConfig): OllamaConfig {
   const result = OllamaConfigSchema.safeParse(config);
@@ -17,12 +19,7 @@ export function validateOllamaConfig(config: OllamaConfig): OllamaConfig {
     );
   }
 
-  if (!isAllowedOllamaDestination(result.data.baseUrl)) {
-    throw new ModelProviderError(
-      'DESTINATION_NOT_ALLOWED',
-      'Ollama provider destination is not allowed.',
-    );
-  }
+  validateAllowedDestination(result.data.baseUrl);
 
   return result.data;
 }
@@ -72,6 +69,30 @@ export function validateOllamaCompletion(response: OllamaResponse): void {
     throw new ModelProviderError(
       'INVALID_RESPONSE',
       'Ollama returned empty response content.',
+    );
+  }
+}
+export function validateOllamaHttpConfig(
+  config: OllamaHttpConfig,
+): OllamaHttpConfig {
+  const result = OllamaHttpConfigSchema.safeParse(config);
+
+  if (!result.success) {
+    throw new ModelProviderError(
+      'INVALID_CONFIG',
+      'Invalid Ollama provider configuration.',
+    );
+  }
+
+  validateAllowedDestination(result.data.baseUrl);
+
+  return result.data;
+}
+function validateAllowedDestination(baseUrl: string): void {
+  if (!isAllowedOllamaDestination(baseUrl)) {
+    throw new ModelProviderError(
+      'DESTINATION_NOT_ALLOWED',
+      'Ollama provider destination is not allowed.',
     );
   }
 }
