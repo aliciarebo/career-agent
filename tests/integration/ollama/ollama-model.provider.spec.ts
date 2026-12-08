@@ -49,12 +49,13 @@ describe('OllamaModelProvider', () => {
     respondWith(response);
 
     const result = await provider.generate(request);
+    const numberMatcher: unknown = expect.any(Number);
 
     expect(result).toStrictEqual({
       content,
       model: response.model,
       provider: 'ollama',
-      durationMs: expect.any(Number),
+      durationMs: numberMatcher,
       usage: {
         inputTokens: 30,
         outputTokens: 10,
@@ -86,9 +87,9 @@ describe('OllamaModelProvider', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         redirect: 'error',
-        signal: expect.any(AbortSignal),
       }),
     );
+    expect(mockFetch.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
     expect(sentBody()).toStrictEqual({
       model: config.model,
       messages,

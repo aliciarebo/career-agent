@@ -22,12 +22,21 @@ describe('Ollama HTTP security', () => {
           return;
         }
 
+        const rejectOnAbort = () => {
+          const reason: unknown = signal.reason;
+          reject(
+            reason instanceof Error
+              ? reason
+              : new Error('Expected an Error as the native abort reason'),
+          );
+        };
+
         if (signal.aborted) {
-          reject(signal.reason);
+          rejectOnAbort();
           return;
         }
 
-        signal.addEventListener('abort', () => reject(signal.reason), {
+        signal.addEventListener('abort', rejectOnAbort, {
           once: true,
         });
       });
@@ -243,9 +252,9 @@ describe('Ollama HTTP transport', () => {
         expect.objectContaining({
           method: 'POST',
           redirect: 'error',
-          signal: expect.any(AbortSignal),
         }),
       );
+      expect(mockFetch.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
     },
   );
 });
@@ -290,12 +299,10 @@ describe('Ollama HTTP timeouts', () => {
       const timeout = vi
         .spyOn(AbortSignal, 'timeout')
         .mockReturnValue(controller.signal);
-      const mockFetch = vi
-        .fn<typeof fetch>()
-        .mockImplementationOnce(async () => {
-          controller.abort(reason);
-          throw error ?? reason;
-        });
+      const mockFetch = vi.fn<typeof fetch>().mockImplementationOnce(() => {
+        controller.abort(reason);
+        return Promise.reject(error ?? reason);
+      });
 
       await expectPublicError(
         generateWith(mockFetch),
@@ -338,7 +345,7 @@ describe('Ollama HTTP timeouts', () => {
         : reason;
       const mockFetch = vi
         .fn<typeof fetch>()
-        .mockImplementationOnce(async (_input, init) => {
+        .mockImplementationOnce((_input, init) => {
           const signal = init?.signal;
           expect(signal).toBe(controller.signal);
           const stream = new ReadableStream<Uint8Array>(
@@ -355,7 +362,7 @@ describe('Ollama HTTP timeouts', () => {
             },
             { highWaterMark: 0 },
           );
-          return new Response(stream);
+          return Promise.resolve(new Response(stream));
         });
 
       await expectPublicError(
@@ -367,8 +374,11 @@ describe('Ollama HTTP timeouts', () => {
 
       expect(timeout).toHaveBeenCalledExactlyOnceWith(120_000);
       expect(mockFetch).toHaveBeenCalledOnce();
-      const response = await mockFetch.mock.results[0]?.value;
-      expect(response?.body?.locked).toBe(false);
+      const response: unknown = await mockFetch.mock.results[0]?.value;
+      if (!(response instanceof Response)) {
+        throw new Error('Expected fetch to resolve to a Response');
+      }
+      expect(response.body?.locked).toBe(false);
     },
   );
 

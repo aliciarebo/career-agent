@@ -69,7 +69,7 @@ describe('CareerAgent CLI', { concurrent: false }, () => {
       'Duration (ms):',
       expect.any(Number),
     );
-    const duration = consoleLog.mock.calls.find(
+    const duration: unknown = consoleLog.mock.calls.find(
       ([label]) => label === 'Duration (ms):',
     )?.[1];
     expect(Number.isFinite(duration)).toBe(true);
@@ -84,8 +84,11 @@ describe('CareerAgent CLI', { concurrent: false }, () => {
   });
 
   it('should display null token usage when Ollama omits the counts', async () => {
-    const { prompt_eval_count, eval_count, ...response } =
-      createOllamaResponse();
+    const {
+      prompt_eval_count: _promptEvalCount,
+      eval_count: _evalCount,
+      ...response
+    } = createOllamaResponse();
     mockFetch.mockResolvedValueOnce(Response.json(response));
 
     await runCli();
